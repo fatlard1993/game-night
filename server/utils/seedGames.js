@@ -1,5 +1,6 @@
 import games from '../database/games';
 import { fetchSeedCovers } from './seedCovers';
+import { backfillSeedTools, seedTools } from './seedTools';
 
 // prettier-ignore
 export const seed = [
@@ -1530,7 +1531,13 @@ Five of a kind > four of a kind > full house > straight > three of a kind > two 
 ];
 
 export const seedGames = async () => {
-	if (Object.keys(games.data).length > 0) return;
+	if (Object.keys(games.data).length > 0) {
+		const given = await backfillSeedTools();
+
+		if (given > 0) console.log(`Gave tools to ${given} seeded games`);
+
+		return;
+	}
 
 	console.log(`Seeding ${seed.length} games`);
 
@@ -1538,7 +1545,7 @@ export const seedGames = async () => {
 
 	for (const game of seed) {
 		// imageSource is seed-only metadata (not a stored field); create() ignores it
-		const created = await games.create(game);
+		const created = await games.create({ ...game, tools: seedTools[game.name] ?? null });
 
 		if (game.imageSource) covers.push({ id: created.id, source: game.imageSource });
 	}
