@@ -3,7 +3,7 @@ import { createStore } from '@vanilla-bean/components/app';
 import { deleteGameFiles } from '../utils/fileStorage';
 
 import database from './database';
-import { fileMap, linkArray } from './fieldTypes';
+import { fileMap, linkArray, toolList } from './fieldTypes';
 
 // files: fileId -> { name, type, size }, the binary lives on disk (see utils/fileStorage),
 // only metadata lives in the db. steamEnriched marks an import whose storefront fetch finished,
@@ -25,6 +25,7 @@ export default createStore({
 		related: { type: 'stringArray' },
 		rules: { type: 'string' },
 		files: { type: fileMap },
+		tools: { type: toolList },
 		steamAppId: { type: 'number' },
 		steamEnriched: { type: 'boolean' },
 	},

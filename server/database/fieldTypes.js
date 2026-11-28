@@ -1,5 +1,7 @@
 import { ValidationError, fieldTypes } from '@vanilla-bean/components/app';
 
+import { normalizeTools } from '../../client/Tools/toolSpecs';
+
 const isPlainObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
 
 // The two shapes a game holds that the library's field types don't: its links, and the metadata of its files (the
@@ -36,5 +38,16 @@ export const fileMap = {
 				];
 			}),
 		);
+	},
+};
+
+export const toolList = {
+	empty: () => null,
+	parse: value => {
+		try {
+			return normalizeTools(value);
+		} catch (error) {
+			throw new ValidationError(error.message);
+		}
 	},
 };

@@ -2,12 +2,13 @@ import { describe, expect, test } from 'bun:test';
 
 import { ValidationError, normalizeFields, validateFields } from '@vanilla-bean/components/app';
 
-import { fileMap, linkArray } from './fieldTypes';
+import { fileMap, linkArray, toolList } from './fieldTypes';
 
 const spec = normalizeFields({
 	name: { type: 'string', required: true },
 	links: { type: linkArray },
 	files: { type: fileMap },
+	tools: { type: toolList },
 });
 
 describe("a game's own field types", () => {
@@ -31,5 +32,19 @@ describe("a game's own field types", () => {
 		first.files.mine = {};
 
 		expect(validateFields(spec, { name: 'Two' })).toMatchObject({ links: [], files: {} });
+	});
+
+	test('tools are normalized, and a wrong one is refused naming the field and the tool', () => {
+		expect(validateFields(spec, { name: 'a', tools: [{ tool: 'timer' }] }).tools).toEqual([
+			{ tool: 'timer', seconds: 60 },
+		]);
+		expect(() => validateFields(spec, { name: 'a', tools: [{ tool: 'dice', sides: 1 }] })).toThrow(
+			/tools.*Tool 1 \(dice\)/,
+		);
+	});
+
+	test('a game made without tools has them chosen by its tags, unlike one that chose none', () => {
+		expect(validateFields(spec, { name: 'a' }).tools).toBeNull();
+		expect(validateFields(spec, { name: 'a', tools: [] }).tools).toEqual([]);
 	});
 });
