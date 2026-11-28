@@ -21,13 +21,16 @@ import {
 import { getGame, getGames, updateGame, gameFileUrl } from '../api';
 import { navigate } from '../navigate';
 import context from '../context';
-import { gamePath } from '../paths';
+import { gamePath, paths } from '../paths';
 import Markdown from '../Markdown';
 import { safeUrl } from '../safeUrl';
 import GameDialog from '../Games/GameDialog/GameDialog';
 import LoginDialog from '../Games/LoginDialog';
 import confirmDeleteGame from '../Games/confirmDeleteGame';
 import { coverIcon, gameMetaLabel, gameImageIds, gameAttachmentIds, relatedGames } from '../Games/gameModel';
+import ToolPanel from '../Tools/ToolPanel';
+import { toolsForGame } from '../Tools/toolSpecs';
+
 import MarkdownEditor from './MarkdownEditor';
 
 // click isn't in the default event set; the back link wants full click semantics
@@ -81,6 +84,17 @@ const EditBar = styled(
 		display: flex;
 		gap: ${space.md};
 		margin: 0 0 ${space.md};
+	`,
+);
+
+const Heading = styled(
+	Component,
+	({ space }) => `
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: ${space.sm};
+		margin: 0 0 ${space.sm};
 	`,
 );
 
@@ -193,11 +207,16 @@ export default class GamePage extends View {
 		const failed = this.game?.status === 'error' && !notFound;
 		const game = failed || notFound ? null : this.game.body;
 
+		// A score being typed when a refetch repaints the page keeps its cursor: the tools are moved, and focus isn't
+		const typing = this.toolPanel?.panel.elem.contains(document.activeElement) ? document.activeElement : null;
+
 		this.header.empty();
 		this.header.elem.style.display = game ? '' : 'none';
 		this.content.empty();
 
 		if (!game) {
+			this.toolPanel = null;
+
 			new EmptyState({
 				appendTo: this.content,
 				icon: failed ? 'triangle-exclamation' : 'dice',
@@ -215,8 +234,15 @@ export default class GamePage extends View {
 
 		this.body = new Body({ appendTo: this.content });
 
-		if (this.editing) this._renderEditor(game);
-		else this._renderReadme(game);
+		if (this.editing) {
+			// Only the readme shows the tools; left off this paint, the library discards them
+			this.toolPanel = null;
+			this._renderEditor(game);
+		} else {
+			this._renderReadme(game);
+		}
+
+		if (typing?.isConnected) typing.focus();
 	}
 
 	_renderHeader(game) {
@@ -296,6 +322,8 @@ export default class GamePage extends View {
 		if (game.tags?.length > 0) {
 			new Section({ appendTo: this.body, append: new TagList({ readOnly: true, value: game.tags }) });
 		}
+
+		this._renderTools(game);
 
 		const imageIds = gameImageIds(game);
 
@@ -378,6 +406,45 @@ export default class GamePage extends View {
 		}
 
 		this._renderRelated(game);
+	}
+
+	_renderTools(game) {
+		const tools = toolsForGame(game);
+
+		if (tools.length === 0) {
+			this.toolPanel = null;
+
+			return;
+		}
+
+		// A background refetch repaints the page; the same tools are moved rather than rebuilt, so a die mid-tumble
+		// isn't lost to it. A paint that leaves them off lets the library discard them, and forgets them too.
+		const key = JSON.stringify(tools);
+
+		try {
+			if (this.toolPanel?.key !== key) {
+				this.toolPanel = { key, panel: new ToolPanel({ tools, scope: game.id, title: game.name }) };
+			}
+		} catch (error) {
+			// A tool that can't be drawn is no reason to lose the rules under it
+			console.error('Could not draw the tools', error);
+			this.toolPanel = null;
+
+			return;
+		}
+
+		new Section({
+			appendTo: this.body,
+			append: [
+				new Heading({
+					append: [
+						new SectionLabel({ textContent: 'Play', inRow: true }),
+						new Link({ href: paths.tools, size: 'small', variant: 'flat', textContent: 'All tools', tooltip: false }),
+					],
+				}),
+				this.toolPanel.panel,
+			],
+		});
 	}
 
 	_renderRelated(game) {

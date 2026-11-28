@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 
 import * as api from '../api';
 
@@ -217,5 +217,72 @@ describe('GamePage', () => {
 			alert.compareDocumentPosition(button(page.body.elem, 'Save')) & Node.DOCUMENT_POSITION_FOLLOWING,
 		).toBeTruthy();
 		expect(alert.compareDocumentPosition(rules) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+	});
+});
+
+describe("a game's tools", () => {
+	const pig = { ...game, id: 'pig', name: 'Pig', tools: [{ tool: 'dice', count: 1 }] };
+
+	let page;
+
+	beforeEach(async () => {
+		localStorage.clear();
+		context.admin = true;
+		getGame.mockImplementation(async () => ({
+			status: 'success',
+			response: { ok: true, status: 200 },
+			body: { ...pig },
+		}));
+		page = new GamePage({ appendTo: document.body, id: 'pig' });
+
+		await settled();
+	});
+
+	afterEach(() => {
+		page.destroy();
+		context.admin = false;
+		getGame.mockImplementation(async () => ({
+			status: 'success',
+			response: { ok: true, status: 200 },
+			body: { ...game },
+		}));
+	});
+
+	const roll = () => button(page.body.elem, 'Roll').click();
+
+	test('sit under a Play heading, with the way to every tool beside it', () => {
+		expect(page.body.elem.textContent).toContain('Play');
+		expect(
+			[...page.body.elem.querySelectorAll('a')].find(link => link.textContent === 'All tools').getAttribute('href'),
+		).toBe('/tools');
+	});
+
+	// The editor leaves the tools off its paint, and the library discards what's left off; the readme after it
+	// once put the discarded panel back, whose buttons no longer answered
+	test('still work after the rules have been edited and the editor left', async () => {
+		button(page.header.elem, 'Edit').click();
+		await settled();
+		button(page.body.elem, 'Cancel').click();
+		await settled();
+
+		roll();
+
+		expect(localStorage.getItem('gameNight.tools.pig.dice')).not.toBeNull();
+	});
+
+	test('a tool that cannot be drawn leaves the rules showing', async () => {
+		const ToolPanel = (await import('../Tools/ToolPanel')).default;
+		const build = ToolPanel.prototype.build;
+		const logged = spyOn(console, 'error').mockImplementation(() => {});
+
+		page.game.body = { ...pig, tools: [{ tool: 'timer' }] };
+		ToolPanel.prototype.build = () => {
+			throw new Error('broken tool');
+		};
+		page.renderContent();
+		ToolPanel.prototype.build = build;
+		logged.mockRestore();
+
+		expect(page.body.elem.textContent).toContain('Checkmate wins');
 	});
 });
