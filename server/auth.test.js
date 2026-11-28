@@ -14,6 +14,7 @@ await initAuth({ password: 'correct horse' });
 
 afterAll(() => {
 	fs.rmSync(dbPath, { force: true });
+	fs.rmSync(database.playDb.path, { force: true });
 	fs.rmSync(path.join(os.tmpdir(), `gameNight-auth-test-${process.pid}-files`), { recursive: true, force: true });
 });
 

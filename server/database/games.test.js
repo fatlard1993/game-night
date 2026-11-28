@@ -13,6 +13,7 @@ await database.init({ path: dbPath });
 
 afterAll(() => {
 	fs.rmSync(dbPath, { force: true });
+	fs.rmSync(database.playDb.path, { force: true });
 	fs.rmSync(path.join(os.tmpdir(), `gameNight-games-test-${process.pid}-files`), { recursive: true, force: true });
 });
 

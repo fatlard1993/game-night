@@ -2,6 +2,7 @@
 export const paths = Object.freeze({
 	library: '/games',
 	game: '/games/:id',
+	tools: '/tools',
 });
 
 /**

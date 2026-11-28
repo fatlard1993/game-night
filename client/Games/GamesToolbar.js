@@ -3,6 +3,7 @@ import {
 	Component,
 	ContextMenu,
 	Input,
+	Link,
 	Notify,
 	Select,
 	Toolbar,
@@ -13,6 +14,7 @@ import {
 
 import { logOut } from '../api';
 import context from '../context';
+import { paths } from '../paths';
 
 import GameDialog from './GameDialog/GameDialog';
 import LoginDialog from './LoginDialog';
@@ -160,6 +162,8 @@ export default class GamesToolbar extends styled(
 		this.addCleanup('searchContext', () => {
 			if (context.searchElem === this.search.input.elem) context.searchElem = null;
 		});
+
+		new Link({ appendTo: this.elem, variant: 'flat', icon: 'dice', href: paths.tools, tooltip: 'Tools' });
 
 		this.addButton = new Button({
 			appendTo: this.elem,

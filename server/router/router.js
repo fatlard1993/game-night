@@ -3,16 +3,20 @@ import { serveApp, withErrors } from '@vanilla-bean/components/app';
 import { isAdmin } from '../auth';
 
 import gamesRoutes from './games';
+import playRoutes from './play';
 import sessionRoutes from './session';
 import steamRoutes from './steam';
 
 // Reading is open to anyone on the LAN; every write goes through the admin session, and so do the Steam
-// endpoints, whose one read says whose library this is. One gate here rather than per-route, so a new
-// endpoint can't be added already unguarded.
+// endpoints, whose one read says whose library this is. The one write open to everyone is the table's play
+// state (players and scores), which is the players' to keep, not the library's. One gate here rather than
+// per-route, so a new endpoint can't be added already unguarded.
+const OPEN_PATHS = ['/api/session', '/api/play'];
+
 const requiresAdmin = request => {
 	const { pathname } = new URL(request.url);
 
-	if (!pathname.startsWith('/api/') || pathname === '/api/session') return false;
+	if (!pathname.startsWith('/api/') || OPEN_PATHS.includes(pathname)) return false;
 
 	return request.method !== 'GET' || pathname.startsWith('/api/steam/');
 };
@@ -36,7 +40,9 @@ const router = async (request, server) => {
 
 	// The page is fetched fresh on every load, any other GET outside /api gets it for the client's router, and /api is left
 	// for serve's 404: an unknown endpoint answering 200 with HTML is the most confusing possible failure
-	return (await gamesRoutes(request)) ?? (await steamRoutes(request)) ?? serveApp(request);
+	return (
+		(await gamesRoutes(request)) ?? (await playRoutes(request)) ?? (await steamRoutes(request)) ?? serveApp(request)
+	);
 };
 
 export default withErrors(router, {

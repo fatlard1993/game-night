@@ -3,6 +3,7 @@ import { Page } from '@vanilla-bean/components';
 import { getSession } from './api';
 import context from './context';
 import router from './router';
+import { armSavedAlarms } from './Tools/alarm';
 
 import '@vanilla-bean/components/app/reloadOnBuild';
 
@@ -27,3 +28,5 @@ document.addEventListener('keypress', event => {
 });
 
 new Page({ appendTo: document.body, append: router });
+
+armSavedAlarms();

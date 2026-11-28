@@ -3,6 +3,8 @@ import path from 'path';
 
 import { openDatabase } from '@vanilla-bean/components/app';
 
+import { emptyPlay } from '../../client/Tools/playState';
+
 // The lowdb instance once init has run; `data` and `write` stand in for it, so the stores can be made before then
 const database = {
 	default: {
@@ -28,6 +30,10 @@ const database = {
 		// Sibling dotfolder next to the db file, e.g. ~/.gameNight.json -> ~/.gameNight-files/
 		const { dir, name } = path.parse(database.db.path);
 		database.filesDir = path.join(dir, `${name}-files`);
+
+		// Tonight's players and scores, beside the library rather than in it: they change with every score typed, and
+		// the library's file needn't be rewritten for each one
+		database.playDb = await openDatabase({ path: path.join(dir, `${name}-play.json`), defaults: emptyPlay() });
 
 		fs.mkdirSync(database.filesDir, { recursive: true });
 	},
