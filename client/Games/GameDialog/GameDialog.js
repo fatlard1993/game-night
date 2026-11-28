@@ -3,6 +3,7 @@ import { FormDialog, failureReason } from '@vanilla-bean/components';
 import { createGame, updateGame, deleteGame, uploadGameFile, deleteGameFile, getGames } from '../../api';
 import { navigate } from '../../navigate';
 import { gamePath } from '../../paths';
+import { parseTools } from '../../Tools/toolSpecs';
 import { parseLinks, otherGameNames, asNumber, orderedRange } from '../gameModel';
 
 import GameForm from './GameForm';
@@ -52,7 +53,7 @@ export default class GameDialog extends FormDialog {
 	// hypertether doesn't throw on HTTP errors; every mutation gets its ok checked, and a failed one is handed
 	// back so FormDialog keeps the dialog open with the reason instead of closing as if it worked
 	async _saveGame() {
-		const { links, playersMin, playersMax, playTimeMin, playTimeMax, ...rest } = this.form.options.data;
+		const { links, tools, playersMin, playersMax, playTimeMin, playTimeMax, ...rest } = this.form.options.data;
 
 		// Number inputs hand back strings; store real numbers, or '' for unset, with each range the right way up
 		const [playersLow, playersHigh] = orderedRange(asNumber(playersMin), asNumber(playersMax));
@@ -65,6 +66,7 @@ export default class GameDialog extends FormDialog {
 			playTimeMin: timeLow ?? '',
 			playTimeMax: timeHigh ?? '',
 			links: parseLinks(links),
+			tools: parseTools(tools),
 		};
 
 		// Recomputed here (not the constructor's snapshot): a failed Add may have already created

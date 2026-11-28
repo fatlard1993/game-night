@@ -3,6 +3,8 @@ import { Form, Select, Input, Label, Button, Elem, TagList, readFile, styled, th
 import { gameFileUrl } from '../../api';
 import { COMPLEXITY_LEVELS, MAX_UPLOAD_BYTES, SETTINGS, serializeLinks } from '../gameModel';
 
+import { TOOL_LABELS, parseTools, serializeTools, toolsForGame } from '../../Tools/toolSpecs';
+
 import RelatedGamesInput from './RelatedGamesInput';
 
 const FileRow = styled(
@@ -52,6 +54,7 @@ export default class GameForm extends Form {
 				links: serializeLinks(options.data?.links),
 				tags: Array.isArray(gameData.tags) ? [...gameData.tags] : [],
 				related: Array.isArray(gameData.related) ? [...gameData.related] : [],
+				tools: serializeTools(gameData.tools),
 			},
 			gameId: id,
 			existingFiles: files || {},
@@ -100,12 +103,51 @@ export default class GameForm extends Form {
 				},
 				{ key: 'tags', InputComponent: TagList },
 				{ key: 'related', label: 'Related Games', InputComponent: RelatedGamesInput },
+				{
+					key: 'tools',
+					tag: 'textarea',
+					syntaxHighlighting: true,
+					language: 'json',
+					placeholder: '[{ "tool": "scorecard", "preset": "yahtzee" }, { "tool": "dice", "hold": true }]',
+					validate: text => {
+						try {
+							parseTools(text);
+						} catch (error) {
+							return error.message;
+						}
+					},
+				},
 			],
 		});
 
 		super.build();
 
+		this._buildToolsHint();
 		this._buildFilesSection();
+	}
+
+	// Blank is the tags' choice, which the field alone can't show: this says what they'd give
+	_buildToolsHint() {
+		const tools = this.inputElements.tools;
+		const hint = new Elem({ style: { color: theme.colors.muted, margin: `${theme.space.xs} 0 0` } });
+		const show = () => {
+			if (tools.options.value?.trim()) {
+				hint.elem.textContent = '';
+
+				return;
+			}
+
+			const chosen = toolsForGame({ tags: this.inputElements.tags.options.value });
+
+			hint.elem.textContent = chosen.length
+				? `Left blank, its tags give it: ${chosen.map(spec => TOOL_LABELS[spec.tool]).join(', ')}`
+				: 'Left blank, its tags give it no tools';
+		};
+
+		tools.elem.after(hint.elem);
+		tools.on({ targetEvent: 'input', id: 'toolsHint', callback: show });
+		this.inputElements.tags.on({ targetEvent: 'change', id: 'toolsHint', callback: show });
+		show();
 	}
 
 	// Fills in once the dialog's game-list fetch resolves; a name typed before then just won't

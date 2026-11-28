@@ -103,6 +103,12 @@ describe('GameDialog size', () => {
 	});
 });
 
+const type = (field, value) => {
+	field.elem.value = value;
+	field.elem.dispatchEvent(new Event('input', { bubbles: true }));
+	field.elem.dispatchEvent(new Event('change', { bubbles: true }));
+};
+
 describe('GameDialog save', () => {
 	afterEach(() => {
 		for (const elem of document.querySelectorAll('dialog')) elem.remove();
@@ -161,6 +167,45 @@ describe('GameDialog save', () => {
 
 		expect(body.tags).toEqual(['strategy', 'classic']);
 		expect(body.related).toEqual(['Go']);
+	});
+
+	test('tools are json in the form, sent as a list; blank sends null, chosen by the tags', async () => {
+		updateGame.mockReset();
+		updateGame.mockResolvedValue({ status: 'success', response: { ok: true, status: 200 }, body: { id: 'g1' } });
+
+		const dialog = new GameDialog({ game: { id: 'g1', name: 'Pig', tools: [{ tool: 'dice', count: 1 }] } });
+
+		await opened();
+
+		expect(JSON.parse(dialog.form.options.data.tools)).toEqual([{ tool: 'dice', count: 1 }]);
+		expect(await dialog.save()).toBe(true);
+		expect(updateGame.mock.calls[0][1].body.tools).toEqual([{ tool: 'dice', count: 1, sides: 6 }]);
+
+		const cleared = new GameDialog({ game: { id: 'g1', name: 'Pig', tools: [{ tool: 'dice', count: 1 }] } });
+
+		await opened();
+		type(cleared.form.inputElements.tools, '  ');
+
+		expect(await cleared.save()).toBe(true);
+		expect(updateGame.mock.calls[1][1].body.tools).toBeNull();
+	});
+
+	test('a tools list that is wrong keeps the dialog open, saying which tool and why', async () => {
+		updateGame.mockReset();
+
+		const dialog = new GameDialog({ game: { id: 'g1', name: 'Pig' } });
+
+		await opened();
+
+		const field = dialog.form.inputElements.tools;
+
+		type(field, '[{ "tool": "dice", "sides": 1 }]');
+
+		// The field says so as it's left, before any save is tried
+		expect(field.elem.getAttribute('aria-invalid')).toBe('true');
+		expect(await dialog.save()).not.toBe(true);
+		expect(updateGame).not.toHaveBeenCalled();
+		expect(dialog.elem.textContent).toContain('Tool 1 (dice): sides must be a whole number from 2 to 100');
 	});
 
 	test('an upload failing after the game saved says so beside the reason', async () => {
