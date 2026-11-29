@@ -24,7 +24,7 @@ play.subscribe({ key: 'state', callback: state => writeStorage(CACHE_KEY, state)
 let table = null;
 let opening = null;
 // Changes made before the table could be reached at all, sent once it is
-let waiting = [];
+const waiting = [];
 
 const open = () =>
 	(opening ??= openTable({
