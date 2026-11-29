@@ -3,16 +3,17 @@
 import os from 'os';
 import path from 'path';
 
-import { devConsole, handleExit, serve } from '@vanilla-bean/components/app';
+import { Server } from '@vanilla-bean/web-game-framework';
 import Argi from 'argi-cli';
+
+import { emptyPlay } from '../client/Tools/playState';
 
 import { initAuth } from './auth';
 import database from './database/database';
 import { resumeSteamEnrichment } from './steam';
 import router from './router/router';
+import { tableOf } from './table';
 import { seedGames } from './utils/seedGames';
-
-handleExit();
 
 const { options } = new Argi({
 	options: {
@@ -43,15 +44,20 @@ await initAuth({ password: options.password || process.env.GAME_NIGHT_PASSWORD }
 
 await seedGames();
 
-await serve({
+// The table's scores kept before it moved onto the framework's open table carry over
+const Table = tableOf(() => structuredClone(database.playDb.data ?? emptyPlay()));
+const { dir, name } = path.parse(options.database);
+
+new Server({
 	port: options.port,
-	router,
+	router: () => router,
+	Game: Table,
+	table: true,
+	database: path.join(dir, `${name}-table.json`),
 	// Fits the 15MB upload cap plus its base64/JSON overhead; anything bigger is rejected before it can balloon memory
-	maxRequestBodySize: 32_000_000,
+	serve: { maxRequestBodySize: 32_000_000 },
 });
 
 // A Steam import trickles storefront data for minutes; if the process stopped partway through,
 // the rest of that library would have stayed bare forever without this
 resumeSteamEnrichment();
-
-devConsole();

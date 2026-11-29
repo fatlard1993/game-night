@@ -1,19 +1,20 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 
-import * as api from '../api';
-
-// The server is out of the picture: changes are answered with the state they make, so a test sees what a phone would
+// The server's open table is out of the picture: a change is applied to `server` and sent back, as every phone would be
+// sent it, and while `reachable` is false changes wait on the phone, as the framework's table keeps them
 let server;
-const patchPlay = mock(async ops => {
-	const { applyPlayOps } = await import('./playState');
+let reachable = true;
+const held = [];
+const openTable = mock(async ({ apply, onState }) => ({
+	change: ops => {
+		held.push(ops);
+		if (!reachable) return;
+		for (const change of held.splice(0)) server = { ...apply(server, change), version: server.version + 1 };
+		onState(server);
+	},
+}));
 
-	server = { ...applyPlayOps(server, ops), version: server.version + 1 };
-
-	return { status: 'success', response: { ok: true, status: 200 }, body: server };
-});
-const getPlay = mock(async () => ({ status: 'success', response: { ok: true, status: 200 }, body: server }));
-
-mock.module('../api', () => ({ ...api, getPlay, patchPlay }));
+mock.module('@vanilla-bean/web-game-framework/client', () => ({ openTable }));
 
 const { emptyPlay } = await import('./playState');
 const { changePlay, play } = await import('./play');
@@ -344,16 +345,17 @@ describe('ToolPanel', () => {
 });
 
 describe('the server out of reach', () => {
-	test('scores stay on the phone, it says so, and they are sent when it is back', async () => {
-		patchPlay.mockImplementationOnce(async () => ({ status: 'error', response: { ok: false, status: 503 }, body: {} }));
+	test('scores stay on the phone, and they are sent when it is back', async () => {
+		reachable = false;
 		tool = new Scorecard({ appendTo: document.body, spec: { tool: 'scorecard' }, scope: 'test' });
 		type(tool.elem.querySelector('input[aria-label="Ana, Round 1"]'), '3');
 
 		await settled();
 
-		expect(document.body.textContent).toContain("Scores aren't reaching the server");
 		expect(totals(tool)).toEqual(['3', '0']);
+		expect(server.scores.test).toBeUndefined();
 
+		reachable = true;
 		changePlay([{ op: 'cell', scope: 'test', tool: 'scorecard', round: 0, name: 'Ben', value: 2 }]);
 
 		await settled();
