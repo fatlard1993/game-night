@@ -7,7 +7,7 @@ import { tableOf } from './table';
 const quiet = { info() {}, debug() {}, warning() {}, error() {} };
 const server = () => ({ games: {}, socketBroadcast() {}, publish() {} });
 
-test("anyone at the table changes it, no seat needed, and the scores kept before carry over", () => {
+test('anyone at the table changes it, no seat needed, and the scores kept before carry over', () => {
 	const Table = tableOf(() => ({ ...emptyPlay(), players: ['Ana'] }));
 	const table = new Table({ server: server(), logger: quiet });
 
@@ -19,7 +19,12 @@ test("anyone at the table changes it, no seat needed, and the scores kept before
 test('a change that is wrong is refused whole, saying why, and nothing is kept', () => {
 	const table = new (tableOf())({ server: server(), logger: quiet });
 	const refused = table.act(null, 'ops', {
-		ops: [[{ op: 'players', value: ['Ana'] }, { op: 'players', value: ['__proto__'] }]],
+		ops: [
+			[
+				{ op: 'players', value: ['Ana'] },
+				{ op: 'players', value: ['__proto__'] },
+			],
+		],
 	});
 
 	expect(refused.ok).toBe(false);

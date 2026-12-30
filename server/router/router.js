@@ -39,9 +39,7 @@ const router = async (request, server) => {
 
 	// The page is fetched fresh on every load, any other GET outside /api gets it for the client's router, and /api is left
 	// for serve's 404: an unknown endpoint answering 200 with HTML is the most confusing possible failure
-	return (
-		(await gamesRoutes(request)) ?? (await steamRoutes(request)) ?? serveApp(request)
-	);
+	return (await gamesRoutes(request)) ?? (await steamRoutes(request)) ?? serveApp(request);
 };
 
 export default withErrors(router, {
